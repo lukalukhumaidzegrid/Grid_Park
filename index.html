@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ნაგავსაყრელი — მანძილისა და რეისის ხარჯის კალკულატორი</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#d0cfce; --panel:#ffffff; --panel2:#f4f3f2; --line:#bcbbba;
+    --txt:#303e48; --muted:#66717b; --dark:#303e48; --dark2:#3c4b57;
+    --accent:#00a651; --ok:#00a651;
+    --gldani:#00a651; --ponichala:#303e48;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Noto Sans Georgian",sans-serif;
+    background:var(--bg); color:var(--txt); line-height:1.5;
+  }
+  /* ---- header (GRID PARK brand) ---- */
+  .site-head{background:var(--dark);color:#fff}
+  .head-inner{max-width:960px;margin:0 auto;padding:20px 16px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+  .logo{display:flex;flex-direction:column;align-items:center;line-height:1;user-select:none}
+  .logo-grid{font-family:"Anton",Impact,sans-serif;font-size:44px;letter-spacing:1px;color:#fff}
+  .logo-sub{font-family:"Oswald","Segoe UI",sans-serif;font-weight:300;font-size:13px;
+    letter-spacing:.55em;margin-top:6px;text-indent:.55em;color:#d0cfce}
+  .head-sep{width:1px;align-self:stretch;background:rgba(255,255,255,.18)}
+  .head-title h1{font-size:20px;margin:0 0 4px;color:#fff;font-weight:600}
+  .head-title .sub{color:rgba(255,255,255,.65);font-size:13px;margin:0}
+  .head-strip{height:10px;display:flex}
+  .head-strip span{flex:1}
+  .wrap{max-width:960px;margin:0 auto;padding:20px 16px 60px}
+  .nav{display:flex;gap:8px;margin:0 0 18px}
+  .nav button{
+    background:var(--panel);color:var(--muted);border:1px solid var(--line);
+    border-radius:10px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;
+  }
+  .nav button.active{background:var(--dark);color:#fff;border-color:var(--dark)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;
+    box-shadow:0 1px 3px rgba(48,62,72,.08)}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .field{margin-bottom:14px}
+  input,select{
+    background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    border-radius:10px;padding:12px 14px;font-size:15px;outline:none;
+  }
+  input[type=text]{flex:1;min-width:200px}
+  select{width:100%;cursor:pointer}
+  input:focus,select:focus{border-color:var(--accent)}
+  .fprice{width:120px}
+  button.go{background:var(--accent);color:#fff;border:none;border-radius:10px;
+    padding:12px 18px;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}
+  button.go:disabled{opacity:.55;cursor:default}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px}
+  .status{font-size:14px;margin:10px 0 0;min-height:20px}
+  .status.err{color:#b3261e}
+  .results{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:640px){.results{grid-template-columns:1fr}}
+  .res{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px;position:relative}
+  .res.gldani{border-left:4px solid var(--gldani)}
+  .res.ponichala{border-left:4px solid var(--ponichala)}
+  .res h3{margin:0 0 10px;font-size:16px}
+  .mark{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:baseline}
+  .big{font-size:26px;font-weight:700}
+  .big small{font-size:13px;color:var(--muted);font-weight:400}
+  .line{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:6px;gap:10px}
+  .line b{color:var(--txt);font-weight:600;text-align:right}
+  .sep{height:1px;background:var(--line);margin:12px 0}
+  .total{font-size:22px;font-weight:700;color:var(--ok);margin-top:4px}
+  .badge{position:absolute;top:12px;right:12px;background:var(--ok);color:#fff;
+    font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px;display:none}
+  .res.closer .badge{display:inline-block}
+  #map{height:400px;border-radius:12px;border:1px solid var(--line)}
+  #map .leaflet-container, #map{cursor:crosshair}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .foot{font-size:12px;color:var(--muted);margin-top:18px}
+  .hidden{display:none}
+  .cub{font-size:15px}
+  .cub .big{font-size:24px;margin-top:2px}
+  .cub .xtra{color:var(--accent);font-weight:700}
+</style>
+</head>
+<body>
+<header class="site-head">
+  <div class="head-inner">
+    <div class="logo">
+      <span class="logo-grid">GRID</span>
+      <span class="logo-sub">PARK</span>
+    </div>
+    <div class="head-sep"></div>
+    <div class="head-title">
+      <h1>ნაგავსაყრელი — მანძილი და რეისის ხარჯი</h1>
+      <p class="sub">ჩაწერე მისამართი — დაითვლის მანძილს და 1 რეისის სრულ ხარჯს ნაგავსაყრელამდე.</p>
+    </div>
+  </div>
+  <div class="head-strip">
+    <span style="background:#3c4b57"></span>
+    <span style="background:#00a651"></span>
+    <span style="background:#303e48"></span>
+    <span style="background:#d0cfce"></span>
+    <span style="background:#3c4b57"></span>
+    <span style="background:#303e48"></span>
+    <span style="background:#00a651"></span>
+    <span style="background:#3c4b57"></span>
+  </div>
+</header>
+<div class="wrap">
+  <div class="nav">
+    <button id="nav-calc" class="active">რეისის კალკულატორი</button>
+    <button id="nav-cubic">1 კუბის ფასი</button>
+  </div>
+
+  <!-- ============ PAGE 1 ============ -->
+  <div id="page-calc">
+    <div class="card">
+      <div class="field">
+        <label for="wtype">ნარჩენის ტიპი</label>
+        <select id="wtype">
+          <option value="soil">მიწა-ნაგავი — გლდანი და ფონიჭალა</option>
+          <option value="construction">სამშენებლო ნარჩენები — მხოლოდ გლდანი</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>საწვავის ფასი (₾/ლიტრი, დღგ-ს ჩათვლით)</label>
+        <div><b id="fprice-val" style="font-size:1.15em">—</b> <span id="fprice-note" class="hint" style="display:inline;margin:0">იტვირთება wissol.ge-დან…</span></div>
+      </div>
+      <label for="addr">მისამართი (თბილისი)</label>
+      <div class="row">
+        <input id="addr" type="text" placeholder="მაგ: რუსთაველის გამზ. 12, თბილისი" autocomplete="off">
+        <button id="go" class="go">დათვლა</button>
+      </div>
+      <div class="hint">შეგიძლია პირდაპირ კოორდინატებიც: <code>41.7151, 44.8271</code> — ან უბრალოდ <b>დააწკაპუნე რუკაზე</b> ლოკაციის მოსანიშნად.</div>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="card">
+      <div class="results">
+        <div class="res gldani" id="res-gldani">
+          <span class="badge">ყველაზე ახლოს</span>
+          <h3><span class="mark" style="background:var(--gldani)"></span>გლდანის ნაგავსაყრელი</h3>
+          <div class="big" id="eff-gldani">— <small>კმ</small></div>
+          <div class="line"><span>მარშრუტი ცენტრამდე</span><b id="raw-gldani">—</b></div>
+          <div class="line"><span>საჰაერო მანძილი</span><b id="air-gldani">—</b></div>
+          <div class="line"><span>სავარაუდო დრო</span><b id="dur-gldani">—</b></div>
+          <div class="sep"></div>
+          <div class="line"><span>საწვავის მანძილი (ორმხრივი)</span><b id="fkm-gldani">—</b></div>
+          <div class="line"><span>საწვავი</span><b id="flit-gldani">—</b></div>
+          <div class="line"><span>საწვავის ხარჯი (დღგ გარეშე)</span><b id="fnet-gldani">—</b></div>
+          <div class="line"><span>საყრელის თანხა</span><b id="fee-gldani">—</b></div>
+          <div class="line"><span>მძღოლის ხელფასი</span><b id="sal-gldani">—</b></div>
+          <div class="sep"></div>
+          <div class="line"><span>რეისის სრული ხარჯი</span></div>
+          <div class="total" id="trip-gldani">— ₾</div>
+        </div>
+        <div class="res ponichala" id="res-ponichala">
+          <span class="badge">ყველაზე ახლოს</span>
+          <h3><span class="mark" style="background:var(--ponichala)"></span>ფონიჭალის ნაგავსაყრელი</h3>
+          <div class="big" id="eff-ponichala">— <small>კმ</small></div>
+          <div class="line"><span>მარშრუტი ცენტრამდე</span><b id="raw-ponichala">—</b></div>
+          <div class="line"><span>საჰაერო მანძილი</span><b id="air-ponichala">—</b></div>
+          <div class="line"><span>სავარაუდო დრო</span><b id="dur-ponichala">—</b></div>
+          <div class="sep"></div>
+          <div class="line"><span>საწვავის მანძილი (ორმხრივი)</span><b id="fkm-ponichala">—</b></div>
+          <div class="line"><span>საწვავი</span><b id="flit-ponichala">—</b></div>
+          <div class="line"><span>საწვავის ხარჯი (დღგ გარეშე)</span><b id="fnet-ponichala">—</b></div>
+          <div class="line"><span>საყრელის თანხა</span><b id="fee-ponichala">—</b></div>
+          <div class="line"><span>მძღოლის ხელფასი</span><b id="sal-ponichala">—</b></div>
+          <div class="sep"></div>
+          <div class="line"><span>რეისის სრული ხარჯი</span></div>
+          <div class="total" id="trip-ponichala">— ₾</div>
+        </div>
+      </div>
+      <div class="hint" style="margin-top:12px">
+        ეფექტური მანძილი = მარშრუტი ცენტრამდე − 1 კმ (ზონის კიდე). საწვავი = ორმხრივ მანძილზე (2×ეფექტური) × 0.5685 ლ/კმ; საწვავს ერიცხება დღგ-გამოკლება (÷1.18).
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="map"></div>
+      <div class="legend">
+        <span><span class="dot" style="background:#2a81cb"></span>მისამართი</span>
+        <span><span class="dot" style="background:var(--gldani)"></span>გლდანი (1 კმ ზონა)</span>
+        <span><span class="dot" style="background:var(--ponichala)"></span>ფონიჭალა (1 კმ ზონა)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PAGE 2 ============ -->
+  <div id="page-cubic" class="hidden">
+    <div class="card">
+      <h3 style="margin-top:0">1 კუბის გატანის ღირებულება</h3>
+      <p class="hint" style="margin-top:0">მანქანა 20 კუბიანია — რეისის სრული ხარჯი იყოფა 20-ზე. ცალკე ნაჩვენებია ექსკავატორით დატვირთვის ვარიანტიც (+2 ₾/კუბი).</p>
+      <div id="cubic-empty" class="hint">ჯერ გამოთვალე მისამართი „რეისის კალკულატორ“-ში.</div>
+      <div class="results" id="cubic-results" style="margin-top:8px">
+        <div class="res gldani cub" id="cub-res-gldani">
+          <h3><span class="mark" style="background:var(--gldani)"></span>გლდანი</h3>
+          <div class="line"><span>1 კუბის ფასი (ხარჯი ÷ 20)</span></div>
+          <div class="big" id="cub-gldani">— ₾</div>
+          <div class="sep"></div>
+          <div class="line"><span>ექსკავატორით დატვირთვით (+2 ₾)</span></div>
+          <div class="big xtra" id="cubx-gldani">— ₾</div>
+        </div>
+        <div class="res ponichala cub" id="cub-res-ponichala">
+          <h3><span class="mark" style="background:var(--ponichala)"></span>ფონიჭალა</h3>
+          <div class="line"><span>1 კუბის ფასი (ხარჯი ÷ 20)</span></div>
+          <div class="big" id="cub-ponichala">— ₾</div>
+          <div class="sep"></div>
+          <div class="line"><span>ექსკავატორით დატვირთვით (+2 ₾)</span></div>
+          <div class="big xtra" id="cubx-ponichala">— ₾</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot">მონაცემები: OpenStreetMap (ძებნა), OSRM (მარშრუტი), wissol.ge (საწვავის ფასი: ეკო დიზელი − 81 თეთრი). საწვავის ნორმა 0.5685 ლ/კმ — გამოთვლილია ექსელის ფაილიდან (ფლოტის საშუალო: 205462 ლ ÷ 361415 კმ). გლდანი: 41.79894, 44.87981 · ფონიჭალა: 41.65147, 44.92533.</p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+// ---------- Constants ----------
+const RADIUS_KM      = 1;
+const FUEL_L_PER_KM  = 0.568495110425447;   // ფლოტის საშუალო წვა (ექსელიდან)
+const VAT            = 0.18;                 // დღგ 18%
+const DRIVER_SALARY  = 122.5961538461538;    // მძღოლის ხელფასი / რეისი
+const TRUCK_CUBIC    = 20;                   // მანქანის მოცულობა
+const EXCAVATOR_GEL  = 2;                    // ექსკავატორით დატვირთვა / კუბი
+
+const GLDANI    = {lat:41.79894, lng:44.87981, name:"გლდანი",  color:"#00a651", key:"gldani",    fee:50};
+const PONICHALA = {lat:41.65147, lng:44.92533, name:"ფონიჭალა", color:"#303e48", key:"ponichala", fee:25};
+
+const $ = id => document.getElementById(id);
+const statusEl = $("status");
+const state = { origin:null, data:{} };   // data[key] = {eff, km, air, sec}
+
+// ---------- Map ----------
+const map = L.map("map").setView([41.72, 44.85], 11);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}).addTo(map);
+[GLDANI, PONICHALA].forEach(d=>{
+  d.zone = L.circle([d.lat,d.lng],{radius:RADIUS_KM*1000,color:d.color,weight:1,fillColor:d.color,fillOpacity:.12}).addTo(map);
+  d.pin  = L.marker([d.lat,d.lng]).addTo(map).bindPopup(d.name+" (ნაგავსაყრელი)");
+});
+let addrMarker=null, routeLayers=[];
+function clearRoutes(){ routeLayers.forEach(l=>map.removeLayer(l)); routeLayers=[]; }
+
+// ---------- Helpers ----------
+function activeTargets(){ return $("wtype").value==="construction" ? [GLDANI] : [GLDANI, PONICHALA]; }
+function haversine(a,b){
+  const R=6371, toR=x=>x*Math.PI/180;
+  const dLat=toR(b.lat-a.lat), dLng=toR(b.lng-a.lng);
+  const s=Math.sin(dLat/2)**2 + Math.cos(toR(a.lat))*Math.cos(toR(b.lat))*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(s));
+}
+function km(x){ return x.toFixed(2).replace(/\.?0+$/,"")+" კმ"; }
+function gel(x){ return x.toFixed(2)+" ₾"; }
+function fmtMin(sec){ const m=Math.round(sec/60); return m>=60 ? Math.floor(m/60)+" სთ "+(m%60)+" წთ" : m+" წთ"; }
+function setStatus(msg,isErr){ statusEl.textContent=msg||""; statusEl.className="status"+(isErr?" err":""); }
+// საწვავის ფასი ფიქსირებულია: ვისოლის „ეკო დიზელი" − 81 თეთრი (იტვირთება api.wissol.ge-დან)
+const FUEL_DISCOUNT = 0.81;
+let FUEL_PRICE = null; // null სანამ ჩაიტვირთება; fallback ქვემოთ
+const FUEL_FALLBACK = 3.28;
+function fuelPrice(){ return FUEL_PRICE===null ? FUEL_FALLBACK : FUEL_PRICE; }
+async function loadFuelPrice(){
+  try{
+    const r = await fetch("https://api.wissol.ge/fuelpricehistory/?days=30");
+    const j = await r.json();
+    const row = j.data.find(d => d.name.includes("ეკო დიზელი"));
+    const base = row.series[row.series.length-1].value;
+    FUEL_PRICE = Math.round((base - FUEL_DISCOUNT)*100)/100;
+    $("fprice-val").textContent = FUEL_PRICE.toFixed(2)+" ₾";
+    $("fprice-note").textContent = "ვისოლის ეკო დიზელი "+base.toFixed(2)+" ₾ − 81 თეთრი";
+  }catch(e){
+    FUEL_PRICE = FUEL_FALLBACK;
+    $("fprice-val").textContent = FUEL_FALLBACK.toFixed(2)+" ₾";
+    $("fprice-note").textContent = "ვისოლის ფასი ვერ ჩამოიტვირთა — ნაგულისხმევი "+FUEL_FALLBACK.toFixed(2)+" ₾";
+  }
+  if(state.origin) renderCosts();
+}
+
+async function geocode(q){
+  const m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if(m) return {lat:parseFloat(m[1]), lng:parseFloat(m[2]), label:"კოორდინატები"};
+  const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ge"
+            + "&accept-language=ka&viewbox=44.6,41.85,45.05,41.6&q=" + encodeURIComponent(q);
+  const r = await fetch(url,{headers:{"Accept":"application/json"}});
+  if(!r.ok) throw new Error("ძებნის სერვისი მიუწვდომელია ("+r.status+")");
+  const j = await r.json();
+  if(!j.length) throw new Error("მისამართი ვერ მოიძებნა. სცადე უფრო კონკრეტულად ან ჩაწერე კოორდინატები.");
+  return {lat:parseFloat(j[0].lat), lng:parseFloat(j[0].lon), label:j[0].display_name};
+}
+async function route(from,to){
+  const url = `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error("მარშრუტის სერვისი მიუწვდომელია");
+  const j = await r.json();
+  if(j.code!=="Ok" || !j.routes.length) throw new Error("მარშრუტი ვერ დაითვალა");
+  return {km:j.routes[0].distance/1000, sec:j.routes[0].duration, geo:j.routes[0].geometry};
+}
+
+// ---------- Cost rendering (from stored distances + current fuel price) ----------
+function tripCost(d){
+  const s = state.data[d.key];
+  if(!s) return null;
+  const fuelKm = 2 * s.eff;                       // ორმხრივი
+  const liters = FUEL_L_PER_KM * fuelKm;
+  const fuelGross = liters * fuelPrice();          // დღგ ჩთ
+  const fuelNet   = fuelGross / (1+VAT);           // დღგ გამოკლებული
+  const total = d.fee + DRIVER_SALARY + fuelNet;
+  return {fuelKm, liters, fuelNet, fee:d.fee, salary:DRIVER_SALARY, total,
+          perCubic: total/TRUCK_CUBIC, perCubicExc: total/TRUCK_CUBIC + EXCAVATOR_GEL};
+}
+function renderCosts(){
+  activeTargets().forEach(d=>{
+    const c = tripCost(d); if(!c) return;
+    const k=d.key;
+    $("fkm-"+k).textContent  = km(c.fuelKm);
+    $("flit-"+k).textContent = c.liters.toFixed(1)+" ლ";
+    $("fnet-"+k).textContent = gel(c.fuelNet);
+    $("fee-"+k).textContent  = gel(c.fee);
+    $("sal-"+k).textContent  = gel(c.salary);
+    $("trip-"+k).textContent = gel(c.total);
+    $("cub-"+k).textContent  = gel(c.perCubic);
+    $("cubx-"+k).textContent = gel(c.perCubicExc);
+  });
+  if(state.origin) $("cubic-empty").style.display="none";
+}
+
+// ---------- Visibility ----------
+function applyWasteType(){
+  const targets = activeTargets();
+  [GLDANI, PONICHALA].forEach(d=>{
+    const on = targets.includes(d);
+    $("res-"+d.key).style.display = on ? "" : "none";
+    $("cub-res-"+d.key).style.display = on ? "" : "none";
+    if(on){ d.zone.addTo(map); d.pin.addTo(map); }
+    else  { map.removeLayer(d.zone); map.removeLayer(d.pin); }
+  });
+}
+
+// ---------- Main ----------
+async function reverseGeocode(lat,lng){
+  try{
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ka`;
+    const r = await fetch(url,{headers:{"Accept":"application/json"}});
+    if(!r.ok) return null;
+    const j = await r.json();
+    return j.display_name || null;
+  }catch(e){ return null; }
+}
+
+// full calculation from a known origin point (used by both text input and map click)
+async function calcFrom(origin){
+  const btn=$("go"); btn.disabled=true;
+  clearRoutes();
+  state.data={}; state.origin=null;
+  const targets = activeTargets();
+  targets.forEach(d=>{
+    const k=d.key;
+    $("eff-"+k).innerHTML="… <small>კმ</small>";
+    ["raw-","air-","dur-","fkm-","flit-","fnet-","fee-","sal-"].forEach(p=>$(p+k).textContent="…");
+    $("trip-"+k).textContent="… ₾";
+    $("res-"+k).classList.remove("closer");
+  });
+
+  try{
+    state.origin = origin;
+    if(addrMarker) map.removeLayer(addrMarker);
+    addrMarker = L.marker([origin.lat,origin.lng]).addTo(map).bindPopup(origin.label).openPopup();
+
+    setStatus("ვთვლი მარშრუტებს…");
+    for(const d of targets){
+      try{
+        const rt = await route(origin,d);
+        const eff = Math.max(0, rt.km - RADIUS_KM);
+        state.data[d.key] = {eff, km:rt.km, air:haversine(origin,d), sec:rt.sec};
+        $("eff-"+d.key).innerHTML = km(eff)+' <small>კმ</small>';
+        $("raw-"+d.key).textContent = km(rt.km);
+        $("air-"+d.key).textContent = km(state.data[d.key].air);
+        $("dur-"+d.key).textContent = fmtMin(rt.sec);
+        const line = L.geoJSON(rt.geo,{style:{color:d.color,weight:4,opacity:.85}}).addTo(map);
+        routeLayers.push(line);
+      }catch(e){
+        const air = haversine(origin,d), eff=Math.max(0,air-RADIUS_KM);
+        state.data[d.key] = {eff, km:air, air, sec:null};
+        $("eff-"+d.key).innerHTML = km(eff)+' <small>კმ*</small>';
+        $("raw-"+d.key).textContent = "≈ "+km(air)+" (საჰაერო)";
+        $("air-"+d.key).textContent = km(air);
+        $("dur-"+d.key).textContent = "—";
+      }
+    }
+
+    renderCosts();
+
+    if(targets.length>1){
+      let closer=targets[0];
+      targets.forEach(d=>{ if(state.data[d.key].eff < state.data[closer.key].eff) closer=d; });
+      $("res-"+closer.key).classList.add("closer");
+    }
+
+    const pts=[[origin.lat,origin.lng]];
+    targets.forEach(d=>pts.push([d.lat,d.lng]));
+    map.fitBounds(L.latLngBounds(pts).pad(0.2));
+    setStatus("მისამართი: "+origin.label);
+  }catch(e){
+    setStatus(e.message||"შეცდომა მოხდა.",true);
+  }finally{
+    btn.disabled=false;
+  }
+}
+
+// text-input flow: geocode then calculate
+async function run(){
+  const q = $("addr").value.trim();
+  if(!q){ setStatus("ჯერ ჩაწერე მისამართი ან დააწკაპუნე რუკაზე.",true); return; }
+  const btn=$("go"); btn.disabled=true;
+  setStatus("ვეძებ მისამართს…");
+  try{
+    const origin = await geocode(q);
+    await calcFrom(origin);
+  }catch(e){
+    setStatus(e.message||"შეცდომა მოხდა.",true);
+    btn.disabled=false;
+  }
+}
+
+// map-click flow: pick a point, reverse-geocode its address, calculate
+let picking=false;
+map.on("click", async e=>{
+  if(picking) return;           // ignore clicks while a pick is in flight
+  picking=true;
+  try{
+    const lat=+e.latlng.lat.toFixed(6), lng=+e.latlng.lng.toFixed(6);
+    $("addr").value = lat+", "+lng;
+    setStatus("ვეძებ მისამართს…");
+    const label = await reverseGeocode(lat,lng) || "მონიშნული წერტილი ("+lat+", "+lng+")";
+    await calcFrom({lat, lng, label});
+  }finally{
+    picking=false;
+  }
+});
+
+// ---------- Nav ----------
+function showPage(which){
+  const calc = which==="calc";
+  $("page-calc").classList.toggle("hidden",!calc);
+  $("page-cubic").classList.toggle("hidden",calc);
+  $("nav-calc").classList.toggle("active",calc);
+  $("nav-cubic").classList.toggle("active",!calc);
+  if(calc) setTimeout(()=>map.invalidateSize(),50);
+}
+
+// ---------- Events ----------
+$("go").addEventListener("click",run);
+$("addr").addEventListener("keydown",e=>{ if(e.key==="Enter") run(); });
+$("wtype").addEventListener("change",()=>{ applyWasteType(); clearRoutes(); });
+loadFuelPrice();
+$("nav-calc").addEventListener("click",()=>showPage("calc"));
+$("nav-cubic").addEventListener("click",()=>showPage("cubic"));
+applyWasteType();
+</script>
+</body>
+</html>
